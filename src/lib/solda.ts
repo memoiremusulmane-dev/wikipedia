@@ -86,7 +86,12 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
       .range(from, to)
 
     if (error) {
-      console.error('Unable to load solda records:', error.message)
+      console.error('[getSoldats] Supabase error:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      })
       return {
         soldats: [],
         total: 0,
