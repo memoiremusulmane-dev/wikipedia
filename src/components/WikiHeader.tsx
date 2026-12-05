@@ -30,6 +30,12 @@ export default function WikiHeader() {
                 Page d'accueil
               </Link>
               <Link
+                href="/soldats"
+                className="text-gray-600 hover:text-primary transition-colors py-1"
+              >
+                Soldats musulmans
+              </Link>
+              <Link
                 href="/submit"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary text-white rounded-lg hover:opacity-90 transition-all text-sm font-medium shadow-sm"
                 title="Ajouter un article"
@@ -67,6 +73,13 @@ export default function WikiHeader() {
               onClick={() => setMobileMenuOpen(false)}
             >
               Page d'accueil
+            </Link>
+            <Link
+              href="/soldats"
+              className="text-gray-600 hover:text-primary hover:bg-gray-50 transition-colors py-2 px-2 rounded-lg"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Soldats musulmans
             </Link>
             <Link
               href="/submit"
