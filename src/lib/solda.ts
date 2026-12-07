@@ -98,6 +98,7 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
         .order('prenom', { ascending: true, nullsFirst: false })
         .range(from, to),
     ])
+    const total = countResult.count
 
     if (countResult.error) {
       console.error('[getSoldats] Supabase count error:', {
@@ -105,6 +106,13 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
         code: countResult.error.code,
         details: countResult.error.details,
         hint: countResult.error.hint,
+      })
+    } else if (total === null) {
+      console.error('[getSoldats] Supabase count error:', {
+        message: 'Exact count missing from solda_search_mv response',
+        code: null,
+        details: null,
+        hint: 'PostgREST did not return a Content-Range count for count=exact.',
       })
     }
     if (pageResult.error) {
@@ -116,7 +124,7 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
       })
     }
 
-    if (countResult.error || pageResult.error) {
+    if (countResult.error || pageResult.error || total === null) {
       return {
         soldats: [],
         total: 0,
@@ -127,7 +135,7 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
 
     return {
       soldats: (pageResult.data ?? []) as SoldatListItem[],
-      total: countResult.count ?? 0,
+      total,
       page,
       error: null,
     }
