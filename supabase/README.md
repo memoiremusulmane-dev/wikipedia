@@ -4,11 +4,20 @@ Table `public.solda` + import Excel + interface de consultation en lecture seule
 
 ## 1. Migration
 
-Le fichier de migration est `supabase/migrations/20261205090000_create_solda.sql`.
+Les migrations sont, dans l'ordre :
+
+1. `supabase/migrations/20261205090000_create_solda.sql` : table `solda`, index et
+   politique de lecture publique.
+2. `supabase/migrations/20261207090000_add_solda_trigram_indexes.sql` : extension
+   `pg_trgm` et index GIN pour la recherche par nom/prénom.
+3. `supabase/migrations/20261207230000_create_solda_search_mv.sql` : vue
+   matérialisée `solda_search_mv` pour le comptage exact, et fonction de
+   rafraîchissement réservée au rôle `service_role`.
 
 Dans le tableau de bord Supabase du projet cible : **SQL Editor → New query**, coller le
-contenu du fichier, puis exécuter. La migration est idempotente (`create table if not
-exists`, `create index if not exists`, `drop policy if exists`).
+contenu de chaque fichier, puis l'exécuter dans cet ordre. Les migrations sont
+idempotentes (`create table if not exists`, `create index if not exists`,
+`drop policy if exists`, `create or replace function`).
 
 Avec la CLI Supabase, si le projet est lié :
 
@@ -80,6 +89,24 @@ L'import est idempotent : une même ligne source a toujours le même `source_id`
 l'écriture utilise `on conflict (source_id) do nothing`. Relancer le script ne crée
 pas de doublons.
 
+Après un import réussi, le script appelle automatiquement
+`public.refresh_solda_search_mv()` pour recalculer la vue de comptage. Si ce
+rafraîchissement échoue, le script affiche l'erreur et termine avec un code de sortie
+non nul, car les lignes importées sont déjà enregistrées mais les totaux de recherche
+peuvent être périmés. Dans ce cas, exécuter manuellement dans **SQL Editor** :
+
+```sql
+refresh materialized view public.solda_search_mv;
+```
+
+`REFRESH MATERIALIZED VIEW CONCURRENTLY` ne peut pas être appelé depuis une fonction
+PostgREST. Le rafraîchissement automatique est donc non concurrent : il bloque
+brièvement les comptages pendant son exécution. Lancer les imports hors des heures de
+forte affluence.
+
+Si l'import échoue avant la fin, la vue n'est pas rafraîchie. L'import étant
+idempotent, le relancer termine l'écriture puis rafraîchit la vue.
+
 Répartition attendue :
 
 | Conflit | Lignes |
@@ -99,7 +126,20 @@ Répartition attendue :
 
 La migration active RLS sur `solda`, crée une politique `SELECT` pour `anon` et
 `authenticated`, et révoque tous les droits d'écriture pour ces rôles. Les écritures
-restent réservées à la clé service-role utilisée par le script d'import.
+restent réservées à la clé service-role utilisée par le script d'import, qui peut
+aussi rafraîchir la vue de comptage.
+
+La vue `solda_search_mv` ne peut pas avoir de RLS : PostgreSQL ne le permet pas pour
+les vues matérialisées. Son accès est donc contrôlé uniquement par les `GRANT` :
+`SELECT` pour `anon`, `authenticated` et `service_role`, aucun droit d'écriture. Elle
+n'expose que `id`, `conflit`, `nom` et `prenom`, qui sont déjà publics via la politique
+`SELECT` de `solda`. Aucune donnée sensible supplémentaire n'est exposée. Si une
+politique RLS restrictive est ajoutée un jour à `solda`, la vue devra être remplacée
+(par exemple par une table maintenue par triggers) pour ne pas contourner cette
+restriction.
+
+La fonction `refresh_solda_search_mv()` est `SECURITY DEFINER` et son exécution est
+révoquée pour `public`, `anon` et `authenticated` ; seul `service_role` peut l'appeler.
 
 ## 6. Performance de recherche
 
@@ -121,7 +161,20 @@ bloque les écritures pendant la construction (les lectures restent disponibles)
 ne pas l'exécuter pendant un import.
 
 Le total exact (`count: 'exact'`) reste la partie la plus coûteuse : PostgREST
-exécute un second scan de tous les résultats pour le compter. Si la recherche
-reste lente après les index, `count: 'planned'` donne un total estimé beaucoup
-plus rapide, mais la pagination devient approximative et ce changement doit être
-validé séparément.
+exécute un second scan de tous les résultats pour le compter. La migration
+`20261207230000_create_solda_search_mv.sql` ajoute une vue étroite
+`solda_search_mv(id, conflit, nom, prenom)` avec un index unique sur `id`, deux index
+GIN trigram sur `nom`/`prenom` et un index btree sur `conflit`. L'appliquer après
+l'import initial (ou lancer un rafraîchissement ensuite) : la vue est remplie avec les
+données présentes au moment de sa création.
+
+`getSoldats()` exécute maintenant deux requêtes en parallèle :
+
+- le comptage exact (requête `HEAD`) sur `solda_search_mv` ;
+- la page de résultats sur `solda`, avec le même tri et la même pagination.
+
+La vue ne contient que quatre colonnes, donc le recheck du heap après les index GIN
+lit beaucoup moins de pages que sur la table complète. Le total reste exact
+(`count: 'exact'`) et la pagination n'est pas modifiée. Le comptage et la page
+peuvent provenir de deux snapshots différents pendant un import ; c'est pourquoi la
+vue doit être rafraîchie immédiatement après l'import.
