@@ -100,3 +100,28 @@ Répartition attendue :
 La migration active RLS sur `solda`, crée une politique `SELECT` pour `anon` et
 `authenticated`, et révoque tous les droits d'écriture pour ces rôles. Les écritures
 restent réservées à la clé service-role utilisée par le script d'import.
+
+## 6. Performance de recherche
+
+La recherche par nom ou prénom utilise `ILIKE '%terme%'`. Les index btree classiques
+ne peuvent pas servir un wildcard en début de motif : PostgreSQL doit parcourir la
+table. La migration `20261207090000_add_solda_trigram_indexes.sql` active `pg_trgm`
+et ajoute deux index GIN sur `nom` et `prenom`.
+
+Appliquer cette migration après l'import initial, en collant son contenu dans
+**SQL Editor** :
+
+```sql
+-- supabase/migrations/20261207090000_add_solda_trigram_indexes.sql
+```
+
+La migration est idempotente et fonctionne que `pg_trgm` soit installé dans
+`extensions` ou déjà dans `public`. `CREATE INDEX` prend un verrou `SHARE` qui
+bloque les écritures pendant la construction (les lectures restent disponibles) :
+ne pas l'exécuter pendant un import.
+
+Le total exact (`count: 'exact'`) reste la partie la plus coûteuse : PostgREST
+exécute un second scan de tous les résultats pour le compter. Si la recherche
+reste lente après les index, `count: 'planned'` donne un total estimé beaucoup
+plus rapide, mais la pagination devient approximative et ce changement doit être
+validé séparément.
