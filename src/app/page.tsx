@@ -4,7 +4,7 @@ import WikiHeader from '@/components/WikiHeader'
 import AllArticlesList from '@/components/AllArticlesList'
 import WikiFooter from '@/components/WikiFooter'
 import FlagCounter from '@/components/FlagCounter'
-import { Plus, Eye } from 'lucide-react'
+import { Plus, Eye, Medal } from 'lucide-react'
 import { getAllArticles, getAllCategories, getMostViewedArticles } from '@/lib/wiki'
 
 export const dynamic = 'force-dynamic'
@@ -24,12 +24,25 @@ export default async function Home() {
     getMostViewedArticles(6),
   ])
 
-  const categoryData = categories.map(cat => {
-    const categoryArticles = articles.filter(a => a.categories?.includes(cat.name))
-    const hasNewArticles = categoryArticles.some(a => isNewArticle(a.updated_at))
-    const count = categoryArticles.length
-    return { name: cat.name, hasNewArticles, count }
-  })
+  const categoryData = [
+    {
+      name: 'Soldats musulmans',
+      href: '/soldats',
+      hasNewArticles: false,
+      count: null,
+    },
+    ...categories.map(cat => {
+      const categoryArticles = articles.filter(a => a.categories?.includes(cat.name))
+      const hasNewArticles = categoryArticles.some(a => isNewArticle(a.updated_at))
+      const count = categoryArticles.length
+      return {
+        name: cat.name,
+        href: `/category/${encodeURIComponent(cat.name)}`,
+        hasNewArticles,
+        count,
+      }
+    }),
+  ]
 
   return (
     <main className="min-h-screen bg-[#f5f6f8]">
@@ -82,12 +95,20 @@ export default async function Home() {
             categoryData.map((category) => (
               <Link
                 key={category.name}
-                href={`/category/${encodeURIComponent(category.name)}`}
+                href={category.href}
                 className="group p-5 bg-white border border-gray-200 rounded-xl hover:border-primary/30 hover:shadow-md transition-all duration-200"
               >
                 <div className="flex items-start justify-between">
                   <h3 className="text-lg font-bold text-primary group-hover:text-primary/80 transition-colors">{category.name}</h3>
-                  <span className="text-xs text-gray-400 mt-1">{category.count} article{category.count !== 1 ? 's' : ''}</span>
+                  {category.count === null ? (
+                    <Medal
+                      size={18}
+                      className="mt-0.5 flex-shrink-0 text-gray-400 transition-colors group-hover:text-primary"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span className="text-xs text-gray-400 mt-1">{category.count} article{category.count !== 1 ? 's' : ''}</span>
+                  )}
                 </div>
                 {category.hasNewArticles && (
                   <span className="inline-block mt-2 px-2.5 py-0.5 bg-primary/10 text-primary text-xs font-semibold rounded-full">
