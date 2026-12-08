@@ -362,6 +362,24 @@ async function insertBatch(supabase, rows) {
   throw new Error(`Supabase insert failed: ${formatError(lastError)}`)
 }
 
+async function refreshSearchView(supabase) {
+  console.log('\nRefreshing public.solda_search_mv...')
+  const startedAt = Date.now()
+
+  const { error } = await supabase.rpc('refresh_solda_search_mv')
+
+  if (error) {
+    throw new Error(
+      `materialized view refresh failed: ${formatError(error)}. ` +
+        'The imported rows are committed, but search totals may be stale. ' +
+        'Run "refresh materialized view public.solda_search_mv;" manually.'
+    )
+  }
+
+  const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
+  console.log(`Search view refreshed in ${seconds}s.`)
+}
+
 async function readWorkbook({ filePath, workbookFile, defaultConflict, supabase, options, stats, samples }) {
   const workbook = new ExcelJS.stream.xlsx.WorkbookReader(filePath, {
     worksheets: 'emit',
@@ -531,6 +549,13 @@ async function main() {
     console.log(JSON.stringify(samples, null, 2))
     console.log('\nNo data was written.')
   } else {
+    try {
+      await refreshSearchView(supabase)
+    } catch (error) {
+      console.error(`\nImport completed, but ${error.message}`)
+      process.exitCode = 1
+      return
+    }
     console.log('\nImport finished. Re-running the same command is safe: source_id is unique.')
   }
 }

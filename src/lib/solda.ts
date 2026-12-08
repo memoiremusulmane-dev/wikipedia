@@ -73,25 +73,58 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
 
   try {
     const supabase = getSupabaseReadOnly()
-    let query = supabase.from('solda').select(LIST_COLUMNS, { count: 'exact' })
+    // The exact count reads the narrow materialized view. The page query keeps
+    // reading the full table so the public result shape and ordering are
+    // unchanged. Running both in parallel hides the count latency.
+    let countQuery = supabase
+      .from('solda_search_mv')
+      .select('id', { count: 'exact', head: true })
+    let pageQuery = supabase.from('solda').select(LIST_COLUMNS)
 
-    if (conflit) query = query.eq('conflit', conflit)
+    if (conflit) {
+      countQuery = countQuery.eq('conflit', conflit)
+      pageQuery = pageQuery.eq('conflit', conflit)
+    }
     if (term) {
-      query = query.or(`nom.ilike."%${term}%",prenom.ilike."%${term}%"`)
+      const filter = `nom.ilike."%${term}%",prenom.ilike."%${term}%"`
+      countQuery = countQuery.or(filter)
+      pageQuery = pageQuery.or(filter)
     }
 
-    const { data, error, count } = await query
-      .order('nom', { ascending: true, nullsFirst: false })
-      .order('prenom', { ascending: true, nullsFirst: false })
-      .range(from, to)
+    const [countResult, pageResult] = await Promise.all([
+      countQuery,
+      pageQuery
+        .order('nom', { ascending: true, nullsFirst: false })
+        .order('prenom', { ascending: true, nullsFirst: false })
+        .range(from, to),
+    ])
+    const total = countResult.count
 
-    if (error) {
-      console.error('[getSoldats] Supabase error:', {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
+    if (countResult.error) {
+      console.error('[getSoldats] Supabase count error:', {
+        message: countResult.error.message,
+        code: countResult.error.code,
+        details: countResult.error.details,
+        hint: countResult.error.hint,
       })
+    } else if (total === null) {
+      console.error('[getSoldats] Supabase count error:', {
+        message: 'Exact count missing from solda_search_mv response',
+        code: null,
+        details: null,
+        hint: 'PostgREST did not return a Content-Range count for count=exact.',
+      })
+    }
+    if (pageResult.error) {
+      console.error('[getSoldats] Supabase error:', {
+        message: pageResult.error.message,
+        code: pageResult.error.code,
+        details: pageResult.error.details,
+        hint: pageResult.error.hint,
+      })
+    }
+
+    if (countResult.error || pageResult.error || total === null) {
       return {
         soldats: [],
         total: 0,
@@ -101,8 +134,8 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
     }
 
     return {
-      soldats: (data ?? []) as SoldatListItem[],
-      total: count ?? 0,
+      soldats: (pageResult.data ?? []) as SoldatListItem[],
+      total,
       page,
       error: null,
     }
