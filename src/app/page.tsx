@@ -4,7 +4,7 @@ import WikiHeader from '@/components/WikiHeader'
 import AllArticlesList from '@/components/AllArticlesList'
 import WikiFooter from '@/components/WikiFooter'
 import FlagCounter from '@/components/FlagCounter'
-import { Plus, Eye, Medal } from 'lucide-react'
+import { Plus, Eye } from 'lucide-react'
 import { getAllArticles, getAllCategories, getMostViewedArticles } from '@/lib/wiki'
 
 export const dynamic = 'force-dynamic'
@@ -100,13 +100,7 @@ export default async function Home() {
               >
                 <div className="flex items-start justify-between">
                   <h3 className="text-lg font-bold text-primary group-hover:text-primary/80 transition-colors">{category.name}</h3>
-                  {category.count === null ? (
-                    <Medal
-                      size={18}
-                      className="mt-0.5 flex-shrink-0 text-gray-400 transition-colors group-hover:text-primary"
-                      aria-hidden="true"
-                    />
-                  ) : (
+                  {category.count !== null && (
                     <span className="text-xs text-gray-400 mt-1">{category.count} article{category.count !== 1 ? 's' : ''}</span>
                   )}
                 </div>
