@@ -116,14 +116,16 @@ export default async function SoldatPage({
   const raw = soldat.raw_data ?? {}
 
   const order = new Map(RAW_COLUMN_ORDER.map((key, index) => [key, index]))
-  const rawEntries = Object.entries(raw).sort(([left], [right]) => {
-    const leftIndex = order.get(left)
-    const rightIndex = order.get(right)
-    if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex
-    if (leftIndex !== undefined) return -1
-    if (rightIndex !== undefined) return 1
-    return left.localeCompare(right, 'fr')
-  })
+  const rawEntries = Object.entries(raw)
+    .filter(([key]) => key !== '_row' && key !== '_sheet')
+    .sort(([left], [right]) => {
+      const leftIndex = order.get(left)
+      const rightIndex = order.get(right)
+      if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex
+      if (leftIndex !== undefined) return -1
+      if (rightIndex !== undefined) return 1
+      return left.localeCompare(right, 'fr')
+    })
 
   return (
     <div className="min-h-screen bg-[#f5f6f8]">
