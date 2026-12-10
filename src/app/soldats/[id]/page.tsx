@@ -85,7 +85,7 @@ function RawValue({ value }: { value: unknown }) {
       return <span className="italic text-gray-400">Aucune valeur</span>
     }
     return (
-      <dl className="mt-1 space-y-2 rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+      <dl className="mt-1 space-y-2 border-l-2 border-gray-100 pl-3">
         {entries.map(([key, nestedValue]) => (
           <div key={key} className="grid gap-1 sm:grid-cols-3 sm:gap-3">
             <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">{key}</dt>
@@ -151,23 +151,51 @@ export default async function SoldatPage({
           </Link>
         </div>
 
-        <header className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm md:p-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="mt-1 rounded-full bg-primary/10 p-2 text-primary">
-                <User size={22} aria-hidden="true" />
+        <article className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <header className="p-6 md:p-8">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
+                <div className="mt-1 shrink-0 rounded-full bg-primary/10 p-2 text-primary">
+                  <User size={22} aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="break-words font-serif text-2xl font-bold text-gray-900 md:text-3xl">
+                    {displayName}
+                  </h1>
+                  <p className="mt-1 text-sm text-gray-500">Fiche d’archive</p>
+                </div>
               </div>
-              <div>
-                <h1 className="font-serif text-2xl font-bold text-gray-900 md:text-3xl">
-                  {displayName}
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">Fiche d’archive</p>
-              </div>
+              <ConflictBadge conflit={soldat.conflit} long />
             </div>
-            <ConflictBadge conflit={soldat.conflit} long />
-          </div>
+          </header>
 
-          <div className="mt-6 border-t border-gray-100 pt-5">
+          <section className="border-t border-gray-100 p-6 md:p-8">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+              Données brutes de la ligne source
+            </h2>
+            <p className="mt-2 text-sm text-gray-500">
+              Toutes les colonnes du classeur source sont affichées telles qu’elles ont été importées.
+            </p>
+
+            {rawEntries.length > 0 ? (
+              <dl className="mt-4 divide-y divide-gray-100">
+                {rawEntries.map(([key, value]) => (
+                  <div key={key} className="grid gap-1 py-3 sm:grid-cols-3 sm:gap-6">
+                    <dt className="text-sm font-medium text-gray-500">{key}</dt>
+                    <dd className="min-w-0 break-words text-sm text-gray-800 sm:col-span-2">
+                      <RawValue value={value} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm text-gray-500">
+                Aucune donnée brute n’est disponible pour cette fiche.
+              </p>
+            )}
+          </section>
+
+          <section className="border-t border-gray-100 p-6 md:p-8">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
               Liens source
             </h2>
@@ -199,34 +227,8 @@ export default async function SoldatPage({
             ) : (
               <p className="mt-2 text-sm text-gray-500">Aucun lien source disponible.</p>
             )}
-          </div>
-        </header>
-
-        <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm md:p-8">
-          <h2 className="font-serif text-xl font-bold text-gray-900">
-            Données brutes de la ligne source
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">
-            Toutes les colonnes du classeur source sont affichées telles qu’elles ont été importées.
-          </p>
-
-          {rawEntries.length > 0 ? (
-            <dl className="mt-5 divide-y divide-gray-100">
-              {rawEntries.map(([key, value]) => (
-                <div key={key} className="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
-                  <dt className="text-sm font-medium text-gray-500">{key}</dt>
-                  <dd className="min-w-0 text-sm text-gray-800 sm:col-span-2">
-                    <RawValue value={value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-500">
-              Aucune donnée brute n’est disponible pour cette fiche.
-            </p>
-          )}
-        </section>
+          </section>
+        </article>
       </main>
       <WikiFooter />
     </div>
