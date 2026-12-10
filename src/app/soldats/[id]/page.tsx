@@ -1,22 +1,10 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import {
-  ArrowLeft,
-  Calendar,
-  ExternalLink,
-  FileText,
-  MapPin,
-  User,
-} from 'lucide-react'
+import { ArrowLeft, ExternalLink, User } from 'lucide-react'
 import WikiHeader from '@/components/WikiHeader'
 import WikiFooter from '@/components/WikiFooter'
 import ConflictBadge from '@/components/ConflictBadge'
-import {
-  formatDateDeces,
-  getDisplayName,
-  getSoldat,
-  safeHttpUrl,
-} from '@/lib/solda'
+import { getDisplayName, getSoldat, safeHttpUrl } from '@/lib/solda'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -57,40 +45,60 @@ const RAW_COLUMN_ORDER = [
   'Fiche sépulture',
 ]
 
-function isBlankRawValue(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value === 'string') return value.trim() === ''
-  if (Array.isArray(value)) return value.length === 0
-  return false
-}
+function RawValue({ value }: { value: unknown }) {
+  if (value === null || value === undefined) {
+    return <span className="italic text-gray-400">Non renseigné</span>
+  }
 
-function formatRawValue(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  if (Array.isArray(value)) return value.map(formatRawValue).join(', ')
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
-}
+  if (typeof value === 'string') {
+    if (!value.trim()) {
+      return <span className="italic text-gray-400">Non renseigné</span>
+    }
+    return <span className="whitespace-pre-wrap break-words">{value}</span>
+  }
 
-function InfoItem({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: string
-}) {
-  return (
-    <div className="rounded-lg border border-gray-100 bg-gray-50/60 p-4">
-      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">
-        {icon}
-        {label}
-      </div>
-      <p className="mt-1.5 text-sm font-medium text-gray-800">{value}</p>
-    </div>
-  )
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return <span>{String(value)}</span>
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return <span className="italic text-gray-400">Aucune valeur</span>
+    }
+    return (
+      <ul className="space-y-1.5">
+        {value.map((item, index) => (
+          <li key={index} className="flex gap-2">
+            <span className="select-none text-gray-300" aria-hidden="true">•</span>
+            <div className="min-w-0 flex-1">
+              <RawValue value={item} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+    if (entries.length === 0) {
+      return <span className="italic text-gray-400">Aucune valeur</span>
+    }
+    return (
+      <dl className="mt-1 space-y-2 rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+        {entries.map(([key, nestedValue]) => (
+          <div key={key} className="grid gap-1 sm:grid-cols-3 sm:gap-3">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">{key}</dt>
+            <dd className="min-w-0 text-sm text-gray-800 sm:col-span-2">
+              <RawValue value={nestedValue} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
+
+  return <span>{String(value)}</span>
 }
 
 export default async function SoldatPage({
@@ -108,16 +116,14 @@ export default async function SoldatPage({
   const raw = soldat.raw_data ?? {}
 
   const order = new Map(RAW_COLUMN_ORDER.map((key, index) => [key, index]))
-  const rawEntries = Object.entries(raw)
-    .filter(([key, value]) => !key.startsWith('_') && !isBlankRawValue(value))
-    .sort(([left], [right]) => {
-      const leftIndex = order.get(left)
-      const rightIndex = order.get(right)
-      if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex
-      if (leftIndex !== undefined) return -1
-      if (rightIndex !== undefined) return 1
-      return left.localeCompare(right, 'fr')
-    })
+  const rawEntries = Object.entries(raw).sort(([left], [right]) => {
+    const leftIndex = order.get(left)
+    const rightIndex = order.get(right)
+    if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex
+    if (leftIndex !== undefined) return -1
+    if (rightIndex !== undefined) return 1
+    return left.localeCompare(right, 'fr')
+  })
 
   return (
     <div className="min-h-screen bg-[#f5f6f8]">
@@ -161,29 +167,6 @@ export default async function SoldatPage({
             <ConflictBadge conflit={soldat.conflit} long />
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <InfoItem
-              icon={<Calendar size={13} aria-hidden="true" />}
-              label="Date de décès"
-              value={formatDateDeces(soldat.date_deces)}
-            />
-            <InfoItem
-              icon={<MapPin size={13} aria-hidden="true" />}
-              label="Lieu de décès"
-              value={soldat.lieu_deces || 'Non renseigné'}
-            />
-            <InfoItem
-              icon={<FileText size={13} aria-hidden="true" />}
-              label="Fichier source"
-              value={soldat.source_file || 'Non renseigné'}
-            />
-            <InfoItem
-              icon={<FileText size={13} aria-hidden="true" />}
-              label="Identifiant source"
-              value={soldat.source_id || 'Non renseigné'}
-            />
-          </div>
-
           <div className="mt-6 border-t border-gray-100 pt-5">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
               Liens source
@@ -220,34 +203,29 @@ export default async function SoldatPage({
         </header>
 
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm md:p-8">
-          <details>
-            <summary className="cursor-pointer font-semibold text-gray-800">
-              Données brutes de la ligne source
-            </summary>
-            <p className="mt-2 text-sm text-gray-500">
-              Toutes les colonnes du classeur Excel sont conservées, y compris celles qui ne sont
-              pas affichées dans le résumé ci-dessus.
-            </p>
+          <h2 className="font-serif text-xl font-bold text-gray-900">
+            Données brutes de la ligne source
+          </h2>
+          <p className="mt-2 text-sm text-gray-500">
+            Toutes les colonnes du classeur source sont affichées telles qu’elles ont été importées.
+          </p>
 
-            {rawEntries.length > 0 ? (
-              <div className="mt-4 overflow-x-auto">
-                <table className="min-w-full border-collapse text-sm">
-                  <tbody>
-                    {rawEntries.map(([key, value]) => (
-                      <tr key={key} className="border-t border-gray-100 align-top">
-                        <th className="w-1/3 py-2.5 pr-4 text-left font-medium text-gray-500">
-                          {key}
-                        </th>
-                        <td className="py-2.5 text-gray-800">{formatRawValue(value)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-gray-500">Aucune donnée brute enregistrée.</p>
-            )}
-          </details>
+          {rawEntries.length > 0 ? (
+            <dl className="mt-5 divide-y divide-gray-100">
+              {rawEntries.map(([key, value]) => (
+                <div key={key} className="grid gap-1 py-3 sm:grid-cols-3 sm:gap-4">
+                  <dt className="text-sm font-medium text-gray-500">{key}</dt>
+                  <dd className="min-w-0 text-sm text-gray-800 sm:col-span-2">
+                    <RawValue value={value} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-500">
+              Aucune donnée brute n’est disponible pour cette fiche.
+            </p>
+          )}
         </section>
       </main>
       <WikiFooter />
