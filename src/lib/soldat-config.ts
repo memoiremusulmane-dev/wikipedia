@@ -1,0 +1,3 @@
+export const SOLDA_PAGE_SIZE = 25
+export const SOLDA_SUGGESTION_LIMIT = 6
+export const SOLDA_SUGGESTION_MIN_LENGTH = 2

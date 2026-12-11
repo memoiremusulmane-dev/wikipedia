@@ -1,7 +1,23 @@
 import { getSupabaseReadOnly } from './supabase'
-import { isConflit, type Soldat, type SoldatListItem } from '@/types/soldat'
+import { getDisplayName } from './soldat-display'
+import {
+  SOLDA_PAGE_SIZE,
+  SOLDA_SUGGESTION_LIMIT,
+  SOLDA_SUGGESTION_MIN_LENGTH,
+} from './soldat-config'
+import {
+  isConflit,
+  type Soldat,
+  type SoldatListItem,
+  type SoldatSuggestion,
+} from '@/types/soldat'
 
-export const SOLDA_PAGE_SIZE = 25
+export { getDisplayName }
+export {
+  SOLDA_PAGE_SIZE,
+  SOLDA_SUGGESTION_LIMIT,
+  SOLDA_SUGGESTION_MIN_LENGTH,
+} from './soldat-config'
 
 const LIST_COLUMNS =
   'id, conflit, nom, prenom, date_deces, lieu_deces, fiche_url, sepulture_url'
@@ -19,6 +35,12 @@ export interface SoldatListResult {
   total: number
   page: number
   error: string | null
+}
+
+export interface SoldatSuggestionFilters {
+  conflit?: string | null
+  q?: string | null
+  limit?: number
 }
 
 /**
@@ -45,11 +67,12 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
   }
 }
 
-export function getDisplayName(soldat: { nom: string | null; prenom: string | null }): string {
-  const parts = [soldat.nom, soldat.prenom].filter(
-    (part): part is string => Boolean(part && part.trim())
-  )
-  return parts.length > 0 ? parts.join(' ') : 'Nom inconnu'
+/**
+ * Shared PostgREST filter used by the paginated search and the autocomplete
+ * suggestions, so both always match the same nom/prenom fields.
+ */
+function buildSoldatNameFilter(term: string): string {
+  return `nom.ilike."%${term}%",prenom.ilike."%${term}%"`
 }
 
 export function formatDateDeces(value: string | null): string {
@@ -86,7 +109,7 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
       pageQuery = pageQuery.eq('conflit', conflit)
     }
     if (term) {
-      const filter = `nom.ilike."%${term}%",prenom.ilike."%${term}%"`
+      const filter = buildSoldatNameFilter(term)
       countQuery = countQuery.or(filter)
       pageQuery = pageQuery.or(filter)
     }
@@ -150,6 +173,66 @@ export async function getSoldats(filters: SoldatFilters = {}): Promise<SoldatLis
       page,
       error: 'La base de données des soldats n’est pas disponible.',
     }
+  }
+}
+
+/**
+ * Lightweight autocomplete query. It reads the narrow, trigram-indexed
+ * solda_search_mv view (the same source as the exact search count) and fetches
+ * only the fields shown in the dropdown. The limit is capped so a keystroke can
+ * never trigger an unbounded scan/response.
+ */
+export async function getSoldatSuggestions(
+  filters: SoldatSuggestionFilters = {}
+): Promise<SoldatSuggestion[]> {
+  const term = sanitizeSearchTerm(filters.q || '')
+  if (term.length < SOLDA_SUGGESTION_MIN_LENGTH) return []
+
+  const conflit = isConflit(filters.conflit) ? filters.conflit : null
+  const limit = Math.min(
+    Math.max(1, Math.floor(filters.limit ?? SOLDA_SUGGESTION_LIMIT)),
+    SOLDA_SUGGESTION_LIMIT
+  )
+
+  try {
+    const supabase = getSupabaseReadOnly()
+    let query = supabase.from('solda_search_mv').select('id, conflit, nom, prenom')
+
+    if (conflit) query = query.eq('conflit', conflit)
+
+    const { data, error } = await query
+      .or(buildSoldatNameFilter(term))
+      .order('nom', { ascending: true, nullsFirst: false })
+      .order('prenom', { ascending: true, nullsFirst: false })
+      .order('id', { ascending: true })
+      .limit(limit)
+
+    if (error) {
+      console.error('[getSoldatSuggestions] Supabase error:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      })
+      return []
+    }
+
+    // The import can contain several rows with the same name and conflict.
+    // Collapse those duplicate choices while keeping the first database-ordered
+    // record (the selected suggestion still links to a real soldier).
+    const seen = new Set<string>()
+    return ((data ?? []) as SoldatSuggestion[]).filter(suggestion => {
+      const key = `${suggestion.conflit}\u0000${getDisplayName(suggestion).toLowerCase()}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  } catch (error) {
+    console.error(
+      'Unable to initialise Supabase for solda suggestions:',
+      error instanceof Error ? error.message : error
+    )
+    return []
   }
 }
 

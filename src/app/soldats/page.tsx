@@ -5,13 +5,13 @@ import {
   ChevronRight,
   ExternalLink,
   MapPin,
-  Search,
   User,
 } from 'lucide-react'
 import WikiHeader from '@/components/WikiHeader'
 import WikiFooter from '@/components/WikiFooter'
 import PaginationControls from '@/components/PaginationControls'
 import ConflictBadge from '@/components/ConflictBadge'
+import SoldatSearchInput from '@/components/SoldatSearchInput'
 import {
   formatDateDeces,
   getDisplayName,
@@ -101,22 +101,7 @@ export default async function SoldatsPage({ searchParams }: SoldatsPageProps) {
 
           <form action="/soldats" method="get" className="mt-5 flex flex-col gap-3 sm:flex-row">
             {conflit && <input type="hidden" name="conflit" value={conflit} />}
-            <div className="relative flex-1">
-              <Search
-                size={18}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                name="q"
-                defaultValue={q}
-                maxLength={80}
-                placeholder="Rechercher par nom ou prénom…"
-                aria-label="Rechercher un soldat par nom ou prénom"
-                className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-900 shadow-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-            </div>
+            <SoldatSearchInput defaultValue={q} conflit={conflit} />
             <button
               type="submit"
               className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"

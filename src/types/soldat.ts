@@ -20,6 +20,13 @@ export interface Soldat extends SoldatListItem {
   created_at: string
 }
 
+export interface SoldatSuggestion {
+  id: string
+  conflit: Conflit
+  nom: string | null
+  prenom: string | null
+}
+
 export const CONFLIT_LABELS: Record<Conflit, string> = {
   WWI: 'Première Guerre mondiale',
   WWII: 'Seconde Guerre mondiale',
