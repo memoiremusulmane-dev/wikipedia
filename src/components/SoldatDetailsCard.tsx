@@ -68,7 +68,7 @@ export default function SoldatDetailsCard({ sections, rawEntries }: SoldatDetail
       aria-labelledby="soldat-details-title"
       className="min-w-0 rounded-2xl border border-gray-200 bg-white shadow-sm lg:col-start-1 lg:row-start-1"
     >
-      <header className="border-b border-gray-100 p-6 md:p-8">
+      <header className="border-b border-gray-100 p-6 lg:p-8">
         <div className="flex items-center gap-2.5">
           <span className="rounded-full bg-gray-100 p-1.5 text-gray-500">
             <FileText size={16} aria-hidden="true" />
@@ -79,7 +79,7 @@ export default function SoldatDetailsCard({ sections, rawEntries }: SoldatDetail
         </div>
       </header>
 
-      <div className="space-y-7 p-6 md:p-8">
+      <div className="space-y-7 p-6 lg:p-8">
         {sections.map((section) => (
           <section key={section.id} aria-labelledby={`${section.id}-title`}>
             <h3
@@ -92,7 +92,7 @@ export default function SoldatDetailsCard({ sections, rawEntries }: SoldatDetail
               {section.fields.map((field) => (
                 <div
                   key={field.label}
-                  className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-x-4 py-2.5 text-sm sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
+                  className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] gap-x-4 py-2.5 text-sm lg:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]"
                 >
                   <dt className="text-gray-500">{field.label}</dt>
                   <dd className="min-w-0 break-words font-medium text-gray-800 [overflow-wrap:anywhere]">
@@ -119,7 +119,7 @@ export default function SoldatDetailsCard({ sections, rawEntries }: SoldatDetail
                 {rawEntries.map(([key, value]) => (
                   <div
                     key={key}
-                    className="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] sm:gap-x-5"
+                    className="grid gap-1 py-2.5 lg:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] lg:gap-x-5"
                   >
                     <dt className="break-words text-xs font-semibold uppercase tracking-wide text-gray-500 [overflow-wrap:anywhere] sm:text-sm sm:font-medium sm:normal-case sm:tracking-normal">
                       {key}

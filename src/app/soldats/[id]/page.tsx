@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, User } from 'lucide-react'
 import WikiHeader from '@/components/WikiHeader'
 import WikiFooter from '@/components/WikiFooter'
+import ConflictBadge from '@/components/ConflictBadge'
 import SoldatDetailsCard from '@/components/SoldatDetailsCard'
 import SteleCard from '@/components/SteleCard'
 import { getDisplayName, getSoldat } from '@/lib/solda'
@@ -66,16 +67,35 @@ export default async function SoldatPage({
           </Link>
         </div>
 
+        <header className="mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm md:p-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="mt-1 shrink-0 rounded-full bg-primary/10 p-2 text-primary">
+                <User size={22} aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="break-words font-serif text-2xl font-bold text-gray-900 [overflow-wrap:anywhere] md:text-3xl">
+                  {displayName}
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">Fiche d’archive</p>
+              </div>
+            </div>
+            <div className="shrink-0 self-end sm:self-start sm:pt-0.5">
+              <ConflictBadge conflit={soldat.conflit} long />
+            </div>
+          </div>
+        </header>
+
         <div
           className={`grid grid-cols-1 gap-6 ${
-            hasStele ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start' : ''
+            hasStele ? 'md:grid-cols-[minmax(0,1fr)_380px] md:items-start' : ''
           }`}
         >
+          <SoldatDetailsCard sections={sections} rawEntries={rawEntries} />
+
           {hasStele && (
             <SteleCard images={soldat.tomb_images} steleSubject={steleSubject} />
           )}
-
-          <SoldatDetailsCard sections={sections} rawEntries={rawEntries} />
         </div>
       </main>
       <WikiFooter />
