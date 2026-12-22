@@ -3,10 +3,9 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import WikiHeader from '@/components/WikiHeader'
 import WikiFooter from '@/components/WikiFooter'
-import SoldatSummaryCard from '@/components/SoldatSummaryCard'
 import SoldatDetailsCard from '@/components/SoldatDetailsCard'
 import SteleCard from '@/components/SteleCard'
-import { getDisplayName, getSoldat, safeHttpUrl } from '@/lib/solda'
+import { getDisplayName, getSoldat } from '@/lib/solda'
 import { buildSoldatDetailSections, getSortedRawEntries } from '@/lib/soldat-detail'
 
 export const dynamic = 'force-dynamic'
@@ -27,8 +26,6 @@ export default async function SoldatPage({
   if (!soldat) notFound()
 
   const displayName = getDisplayName(soldat)
-  const ficheUrl = safeHttpUrl(soldat.fiche_url)
-  const sepultureUrl = safeHttpUrl(soldat.sepulture_url)
   const raw = soldat.raw_data ?? {}
   const steleSubject =
     [soldat.prenom, soldat.nom]
@@ -74,13 +71,6 @@ export default async function SoldatPage({
             hasStele ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start' : ''
           }`}
         >
-          <SoldatSummaryCard
-            soldat={soldat}
-            displayName={displayName}
-            ficheUrl={ficheUrl}
-            sepultureUrl={sepultureUrl}
-          />
-
           {hasStele && (
             <SteleCard images={soldat.tomb_images} steleSubject={steleSubject} />
           )}

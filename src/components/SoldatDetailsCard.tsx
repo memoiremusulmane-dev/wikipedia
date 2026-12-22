@@ -66,7 +66,7 @@ export default function SoldatDetailsCard({ sections, rawEntries }: SoldatDetail
   return (
     <section
       aria-labelledby="soldat-details-title"
-      className="min-w-0 rounded-2xl border border-gray-200 bg-white shadow-sm lg:col-start-1 lg:row-start-2"
+      className="min-w-0 rounded-2xl border border-gray-200 bg-white shadow-sm lg:col-start-1 lg:row-start-1"
     >
       <header className="border-b border-gray-100 p-6 md:p-8">
         <div className="flex items-center gap-2.5">
