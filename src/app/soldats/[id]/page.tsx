@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink, User } from 'lucide-react'
@@ -114,6 +115,11 @@ export default async function SoldatPage({
   const ficheUrl = safeHttpUrl(soldat.fiche_url)
   const sepultureUrl = safeHttpUrl(soldat.sepulture_url)
   const raw = soldat.raw_data ?? {}
+  const steleSubject =
+    [soldat.prenom, soldat.nom]
+      .map((part) => part?.trim())
+      .filter((part): part is string => Boolean(part))
+      .join(' ') || displayName
 
   const order = new Map(RAW_COLUMN_ORDER.map((key, index) => [key, index]))
   const rawEntries = Object.entries(raw)
@@ -170,6 +176,42 @@ export default async function SoldatPage({
               <ConflictBadge conflit={soldat.conflit} long />
             </div>
           </header>
+
+          {soldat.tomb_images.length > 0 && (
+            <section className="border-t border-gray-100 p-6 md:p-8">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+                Stèle commémorative (illustration)
+              </h2>
+              <p className="mt-2 text-sm text-gray-500">
+                Image d’illustration générée à partir des informations de la fiche.
+              </p>
+              <div className="mt-4 flex flex-wrap items-start gap-6">
+                {soldat.tomb_images.map((image) => {
+                  const tombType = image.tomb_type?.trim()
+                  return (
+                    <figure key={image.id} className="w-[246px] max-w-full">
+                      <Image
+                        src={image.url}
+                        alt={`Illustration de la stèle de ${steleSubject}`}
+                        width={246}
+                        height={300}
+                        sizes="(max-width: 640px) 100vw, 246px"
+                        loading="lazy"
+                        unoptimized
+                        className="h-auto w-[246px] max-w-full rounded-lg border border-gray-200 bg-white shadow-sm"
+                      />
+                      {tombType && (
+                        <figcaption className="mt-2 text-sm text-gray-600">
+                          Type de tombe :{' '}
+                          <span className="font-medium text-gray-800">{tombType}</span>
+                        </figcaption>
+                      )}
+                    </figure>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           <section className="border-t border-gray-100 p-6 md:p-8">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
