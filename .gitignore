@@ -29,6 +29,15 @@ Thumbs.db
 coverage/
 .nyc_output/
 
+# Local environment files (Python import scripts)
+.env
+.env.[a-z]*.local
+
+# Stele images import: local state, logs, contact sheets
+.stele-import/
+__pycache__/
+*.pyc
+
 # Misc
 *.pem
 .vercel

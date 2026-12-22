@@ -20,6 +20,18 @@ export interface Soldat extends SoldatListItem {
   created_at: string
 }
 
+export interface SoldatTombImage {
+  id: string
+  storage_path: string
+  tomb_type: string | null
+  position: number
+  url: string
+}
+
+export interface SoldatDetail extends Soldat {
+  tomb_images: SoldatTombImage[]
+}
+
 export interface SoldatSuggestion {
   id: string
   conflit: Conflit

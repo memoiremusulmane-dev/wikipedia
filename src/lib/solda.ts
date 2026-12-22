@@ -8,8 +8,10 @@ import {
 import {
   isConflit,
   type Soldat,
+  type SoldatDetail,
   type SoldatListItem,
   type SoldatSuggestion,
+  type SoldatTombImage,
 } from '@/types/soldat'
 
 export { getDisplayName }
@@ -236,23 +238,62 @@ export async function getSoldatSuggestions(
   }
 }
 
-export async function getSoldat(id: string): Promise<Soldat | null> {
+const TOMB_IMAGE_COLUMNS = 'id, storage_path, tomb_type, position'
+
+export async function getSoldat(id: string): Promise<SoldatDetail | null> {
   if (!UUID_RE.test(id)) return null
 
   try {
     const supabase = getSupabaseReadOnly()
-    const { data, error } = await supabase
-      .from('solda')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle()
+    // Fetch the soldier and its illustrations in the same server-side load,
+    // using the public/read-only client only. Images are ordered by position.
+    const [soldierResult, imagesResult] = await Promise.all([
+      supabase.from('solda').select('*').eq('id', id).maybeSingle(),
+      supabase
+        .from('solda_tomb_images')
+        .select(TOMB_IMAGE_COLUMNS)
+        .eq('soldier_id', id)
+        .order('position', { ascending: true })
+        .order('id', { ascending: true }),
+    ])
 
-    if (error) {
-      console.error('Unable to load solda record:', error.message)
+    if (soldierResult.error) {
+      console.error('Unable to load solda record:', soldierResult.error.message)
       return null
     }
+    if (!soldierResult.data) return null
 
-    return (data as Soldat | null) ?? null
+    let tombImages: SoldatTombImage[] = []
+    if (imagesResult.error) {
+      // A missing/broken illustrations query must never break a soldier page.
+      console.error('[getSoldat] Supabase tomb images error:', {
+        message: imagesResult.error.message,
+        code: imagesResult.error.code,
+        details: imagesResult.error.details,
+        hint: imagesResult.error.hint,
+      })
+    } else {
+      const storage = supabase.storage.from('soldier-tombs')
+      tombImages = ((imagesResult.data ?? []) as Array<{
+        id: string
+        storage_path: string
+        tomb_type: string | null
+        position: number
+      }>)
+        .filter((image) => Boolean(image.storage_path))
+        .map((image) => ({
+          id: image.id,
+          storage_path: image.storage_path,
+          tomb_type: image.tomb_type,
+          position: image.position,
+          url: storage.getPublicUrl(image.storage_path).data.publicUrl,
+        }))
+    }
+
+    return {
+      ...(soldierResult.data as Soldat),
+      tomb_images: tombImages,
+    }
   } catch (error) {
     console.error(
       'Unable to initialise Supabase for solda:',
