@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { ImageResponse } from 'next/og'
 import sharp from 'sharp'
 import { getSoldat } from '@/lib/solda'
@@ -20,8 +18,9 @@ export const contentType = OG_IMAGE_CONTENT_TYPE
 const FETCH_TIMEOUT_MS = 5000
 const MAX_STELE_WIDTH = 246
 const MAX_STELE_HEIGHT = 300
-const MAX_FALLBACK_WIDTH = 300
-const MAX_FALLBACK_HEIGHT = 190
+const ARCHIVE_ILLUSTRATION_WIDTH = 246
+const ARCHIVE_ILLUSTRATION_HEIGHT = 300
+const ARCHIVE_LINE_WIDTHS = [112, 94, 118, 82, 106, 70] as const
 
 const COLORS = {
   primary: '#037887',
@@ -34,14 +33,33 @@ const COLORS = {
   white: '#ffffff',
 } as const
 
-interface PreviewVisual {
-  dataUrl: string
-  width: number
-  height: number
-  displayWidth: number
-  displayHeight: number
-  kind: 'stele' | 'fallback'
-}
+const ARCHIVE_COLORS = {
+  backdrop: '#edf4f5',
+  paper: '#fcfdfd',
+  paperBack: '#f5f9fa',
+  border: '#d2e3e6',
+  marginRule: '#dcebed',
+  header: COLORS.primary,
+  headerSoft: '#9cc8cd',
+  divider: COLORS.border,
+  bullet: '#b7d6da',
+  line: '#c7dadd',
+  signature: '#b7d6da',
+  seal: COLORS.primary,
+  sealRing: '#8fbfc4',
+  sealFill: '#e6f2f3',
+} as const
+
+type PreviewVisual =
+  | {
+      kind: 'stele'
+      dataUrl: string
+      width: number
+      height: number
+      displayWidth: number
+      displayHeight: number
+    }
+  | { kind: 'archive' }
 
 function fitWithin(
   width: number,
@@ -107,36 +125,14 @@ async function loadSteleVisual(url: string): Promise<PreviewVisual | null> {
   }
 }
 
-async function loadFallbackVisual(): Promise<PreviewVisual | null> {
-  try {
-    const filePath = path.join(process.cwd(), 'public', 'logofrance.png')
-    const input = await readFile(filePath)
-    const png = await toPngDataUrl(input)
-    const display = fitWithin(png.width, png.height, MAX_FALLBACK_WIDTH, MAX_FALLBACK_HEIGHT)
-
-    return {
-      ...png,
-      displayWidth: display.width,
-      displayHeight: display.height,
-      kind: 'fallback',
-    }
-  } catch (error) {
-    console.error(
-      '[opengraph-image] Unable to load fallback illustration:',
-      error instanceof Error ? error.message : 'unknown error'
-    )
-    return null
-  }
-}
-
-async function loadPreviewVisual(images: SoldatTombImage[]): Promise<PreviewVisual | null> {
+async function loadPreviewVisual(images: SoldatTombImage[]): Promise<PreviewVisual> {
   for (const image of images) {
     if (!image.url) continue
     const visual = await loadSteleVisual(image.url)
     if (visual) return visual
   }
 
-  return loadFallbackVisual()
+  return { kind: 'archive' }
 }
 
 function getNameFontSize(displayName: string): number {
@@ -144,6 +140,213 @@ function getNameFontSize(displayName: string): number {
   if (displayName.length <= 34) return 60
   if (displayName.length <= 48) return 50
   return 42
+}
+
+function ArchiveIllustration() {
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: `${ARCHIVE_ILLUSTRATION_WIDTH}px`,
+        height: `${ARCHIVE_ILLUSTRATION_HEIGHT}px`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: ARCHIVE_COLORS.backdrop,
+        borderRadius: '14px',
+      }}
+    >
+      {/* Offset sheet behind to suggest a stack of archived records */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '43px',
+          left: '42px',
+          width: '176px',
+          height: '226px',
+          display: 'flex',
+          backgroundColor: ARCHIVE_COLORS.paperBack,
+          border: `1px solid ${ARCHIVE_COLORS.border}`,
+          borderRadius: '10px',
+        }}
+      />
+
+      {/* Main archival record sheet */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '36px',
+          left: '35px',
+          width: '176px',
+          height: '226px',
+          display: 'flex',
+          flexDirection: 'column',
+          backgroundColor: ARCHIVE_COLORS.paper,
+          border: `1px solid ${ARCHIVE_COLORS.border}`,
+          borderRadius: '10px',
+          padding: '17px 14px 13px 27px',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: '0px',
+            bottom: '0px',
+            left: '19px',
+            width: '1px',
+            display: 'flex',
+            backgroundColor: ARCHIVE_COLORS.marginRule,
+          }}
+        />
+
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div
+            style={{
+              width: '72px',
+              height: '6px',
+              display: 'flex',
+              borderRadius: '999px',
+              backgroundColor: ARCHIVE_COLORS.header,
+            }}
+          />
+          <div
+            style={{
+              width: '42px',
+              height: '4px',
+              display: 'flex',
+              marginTop: '6px',
+              borderRadius: '999px',
+              backgroundColor: ARCHIVE_COLORS.headerSoft,
+            }}
+          />
+        </div>
+
+        <div
+          style={{
+            width: '100%',
+            height: '1px',
+            display: 'flex',
+            marginTop: '13px',
+            backgroundColor: ARCHIVE_COLORS.divider,
+          }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            marginTop: '14px',
+          }}
+        >
+          {ARCHIVE_LINE_WIDTHS.map((width, index) => (
+            <div
+              key={index}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                marginBottom: index === ARCHIVE_LINE_WIDTHS.length - 1 ? '0px' : '10px',
+              }}
+            >
+              <div
+                style={{
+                  width: '5px',
+                  height: '5px',
+                  display: 'flex',
+                  marginRight: '7px',
+                  borderRadius: '999px',
+                  backgroundColor: ARCHIVE_COLORS.bullet,
+                }}
+              />
+              <div
+                style={{
+                  width: `${width}px`,
+                  height: '4px',
+                  display: 'flex',
+                  borderRadius: '999px',
+                  backgroundColor: ARCHIVE_COLORS.line,
+                }}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            marginTop: 'auto',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              marginBottom: '8px',
+            }}
+          >
+            <div
+              style={{
+                width: '58px',
+                height: '4px',
+                display: 'flex',
+                borderRadius: '999px',
+                backgroundColor: ARCHIVE_COLORS.signature,
+              }}
+            />
+            <div
+              style={{
+                width: '38px',
+                height: '3px',
+                display: 'flex',
+                marginTop: '7px',
+                borderRadius: '999px',
+                backgroundColor: ARCHIVE_COLORS.marginRule,
+              }}
+            />
+          </div>
+
+          {/* Small abstract commemorative seal */}
+          <div
+            style={{
+              width: '46px',
+              height: '46px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '999px',
+              border: `2px solid ${ARCHIVE_COLORS.seal}`,
+              backgroundColor: ARCHIVE_COLORS.sealFill,
+            }}
+          >
+            <div
+              style={{
+                width: '34px',
+                height: '34px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '999px',
+                border: `1px solid ${ARCHIVE_COLORS.sealRing}`,
+              }}
+            >
+              <div
+                style={{
+                  width: '10px',
+                  height: '10px',
+                  display: 'flex',
+                  borderRadius: '2px',
+                  backgroundColor: ARCHIVE_COLORS.seal,
+                  transform: 'rotate(45deg)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default async function OpengraphImage({
@@ -163,6 +366,25 @@ export default async function OpengraphImage({
   const subtitle = getSoldatPreviewSubtitle(soldat)
   const visual = await loadPreviewVisual(soldat.tomb_images)
   const nameFontSize = getNameFontSize(displayName)
+  const visualContent =
+    visual.kind === 'stele' ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={visual.dataUrl}
+        width={visual.displayWidth}
+        height={visual.displayHeight}
+        alt=""
+        style={{
+          width: `${visual.displayWidth}px`,
+          height: `${visual.displayHeight}px`,
+          objectFit: 'contain',
+          borderRadius: '14px',
+          display: 'flex',
+        }}
+      />
+    ) : (
+      <ArchiveIllustration />
+    )
 
   return new ImageResponse(
     (
@@ -301,71 +523,32 @@ export default async function OpengraphImage({
                 padding: '24px',
               }}
             >
-              {visual ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  backgroundColor: COLORS.white,
+                  border: `1px solid ${COLORS.border}`,
+                  borderRadius: '22px',
+                  padding: '26px 28px 20px 28px',
+                }}
+              >
+                {visualContent}
                 <div
                   style={{
                     display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    backgroundColor: COLORS.white,
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: '22px',
-                    padding: '26px 28px 20px 28px',
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={visual.dataUrl}
-                    width={visual.displayWidth}
-                    height={visual.displayHeight}
-                    alt=""
-                    style={{
-                      width: `${visual.displayWidth}px`,
-                      height: `${visual.displayHeight}px`,
-                      objectFit: 'contain',
-                      borderRadius: visual.kind === 'stele' ? '14px' : '8px',
-                      display: 'flex',
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: 'flex',
-                      marginTop: '14px',
-                      fontSize: '17px',
-                      color: COLORS.muted,
-                      textAlign: 'center',
-                    }}
-                  >
-                    {visual.kind === 'stele'
-                      ? 'Stèle commémorative (illustration)'
-                      : 'Fiche d’archive'}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
+                    marginTop: '14px',
+                    fontSize: '17px',
+                    color: COLORS.muted,
                     textAlign: 'center',
-                    color: COLORS.primary,
                   }}
                 >
-                  <div style={{ display: 'flex', fontSize: '30px', fontWeight: 700 }}>
-                    {SITE_NAME}
-                  </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      marginTop: '12px',
-                      fontSize: '19px',
-                      color: COLORS.muted,
-                    }}
-                  >
-                    Fiche d’archive
-                  </div>
+                  {visual.kind === 'stele'
+                    ? 'Stèle commémorative (illustration)'
+                    : 'Fiche d’archive'}
                 </div>
-              )}
+              </div>
             </div>
           </div>
 
