@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { getSupabaseReadOnly } from './supabase'
 import { getDisplayName } from './soldat-display'
 import {
@@ -240,7 +241,7 @@ export async function getSoldatSuggestions(
 
 const TOMB_IMAGE_COLUMNS = 'id, storage_path, tomb_type, position'
 
-export async function getSoldat(id: string): Promise<SoldatDetail | null> {
+async function loadSoldat(id: string): Promise<SoldatDetail | null> {
   if (!UUID_RE.test(id)) return null
 
   try {
@@ -302,3 +303,6 @@ export async function getSoldat(id: string): Promise<SoldatDetail | null> {
     return null
   }
 }
+
+// Request-scoped deduplication (generateMetadata + page share one request).
+export const getSoldat = cache(loadSoldat)
