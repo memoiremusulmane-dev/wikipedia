@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, User } from 'lucide-react'
@@ -8,13 +9,80 @@ import SoldatDetailsCard from '@/components/SoldatDetailsCard'
 import SteleCard from '@/components/SteleCard'
 import { getDisplayName, getSoldat } from '@/lib/solda'
 import { buildSoldatDetailSections, getSortedRawEntries } from '@/lib/soldat-detail'
+import { getAbsoluteUrl } from '@/lib/site-url'
+import {
+  OG_IMAGE_CONTENT_TYPE,
+  OG_IMAGE_SIZE,
+  SITE_NAME,
+  getSoldatDescription,
+  getSoldatDocumentTitle,
+  getSoldatOgImagePath,
+  getSoldatPreviewImageAlt,
+  getSoldatSocialTitle,
+} from '@/lib/soldat-preview'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export const metadata = {
-  title: 'Fiche soldat - Musulmans Français',
-  description: 'Fiche d’un soldat musulman importée des classeurs historiques.',
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}): Promise<Metadata> {
+  const { id } = await params
+  const soldat = await getSoldat(id)
+
+  if (!soldat) {
+    return {
+      title: `Fiche soldat introuvable | ${SITE_NAME}`,
+      description: 'Cette fiche de soldat n’existe pas ou n’est plus disponible.',
+    }
+  }
+
+  const title = getSoldatDocumentTitle(soldat)
+  const socialTitle = getSoldatSocialTitle(soldat)
+  const description = getSoldatDescription(soldat)
+  const canonicalUrl = getAbsoluteUrl(`/soldats/${soldat.id}`)
+  const imageUrl = getAbsoluteUrl(getSoldatOgImagePath(soldat.id))
+  const imageAlt = getSoldatPreviewImageAlt(soldat)
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: socialTitle,
+      description,
+      url: canonicalUrl,
+      siteName: SITE_NAME,
+      locale: 'fr_FR',
+      type: 'website',
+      images: [
+        {
+          url: imageUrl,
+          width: OG_IMAGE_SIZE.width,
+          height: OG_IMAGE_SIZE.height,
+          type: OG_IMAGE_CONTENT_TYPE,
+          alt: imageAlt,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: socialTitle,
+      description,
+      images: [
+        {
+          url: imageUrl,
+          width: OG_IMAGE_SIZE.width,
+          height: OG_IMAGE_SIZE.height,
+          alt: imageAlt,
+        },
+      ],
+    },
+  }
 }
 
 export default async function SoldatPage({
